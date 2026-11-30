@@ -173,11 +173,6 @@ st.markdown(
         margin: 0.4rem 0 0.2rem 0;
     }
 
-    .dev-note {
-        font-size: 0.85rem;
-        opacity: 0.85;
-        margin: 0.35rem 0 0 0;
-    }
     .guide-strip {
         display: flex;
         flex-wrap: wrap;
@@ -662,9 +657,6 @@ def sustainability_interpretation(separation_x_over_c: float) -> tuple[str, str]
 # -----------------------------------------------------------------------------
 # Workshop Mode framing
 # -----------------------------------------------------------------------------
-ADVANCED_MODE_NOTE = (
-    "Advanced Mode with user-defined geometry is currently in development."
-)
 GOAL_SENTENCE = (
     "Your goal is to explore wing settings that delay predicted flow separation "
     "as far back along the chord as possible."
@@ -912,7 +904,6 @@ if dark_mode:
             border: 1px solid rgba(255, 255, 255, 0.15) !important;
         }
         .guide-num { color: #ffffff !important; }
-        .dev-note { color: #f5f5f5 !important; opacity: 0.85 !important; }
         input, textarea, [data-baseweb="input"] > div, [data-baseweb="base-input"] {
             background-color: #262730 !important;
             color: #e6e6e6 !important;

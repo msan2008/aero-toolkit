@@ -756,7 +756,6 @@ if not st.session_state.entered:
 # -----------------------------------------------------------------------------
 st.sidebar.markdown('<span class="mode-badge">Workshop Mode</span>', unsafe_allow_html=True)
 st.sidebar.caption("A guided, simplified view for classroom and workshop use.")
-st.sidebar.caption(ADVANCED_MODE_NOTE)
 
 st.sidebar.markdown("### Panels")
 show_prediction = st.sidebar.toggle(

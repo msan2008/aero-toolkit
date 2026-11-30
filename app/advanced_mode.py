@@ -717,8 +717,7 @@ if not st.session_state.entered:
     st.markdown("<div style='height: 6vh;'></div>", unsafe_allow_html=True)
     st.markdown(
         "<div style='text-align: center; margin-bottom: 0.4rem;'>"
-        "<span class='mode-badge'>Workshop Mode</span>"
-        f"<p class='dev-note'>{ADVANCED_MODE_NOTE}</p></div>",
+        "<span class='mode-badge'>Workshop Mode</span></div>",
         unsafe_allow_html=True,
     )
     st.markdown(

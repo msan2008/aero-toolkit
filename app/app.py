@@ -29,7 +29,44 @@ APP_DIR = CURRENT_FILE.parent
 if str(APP_DIR) not in sys.path:  # lets wing_lab.py import wing_lab_core
     sys.path.append(str(APP_DIR))
 
-st.set_page_config(page_title="WingCheck", page_icon="🛩️", layout="wide")
+st.set_page_config(page_title="WingCheck | Interactive Wing Design and Aerodynamics Lab", page_icon="🛩️", layout="wide")
+
+# SEO tags. Streamlit has no API for <meta> tags and Streamlit Cloud serves a
+# fixed index.html, so a tiny script adds them to <head> at page load.
+SEO_TITLE = "WingCheck | Interactive Wing Design and Aerodynamics Lab"
+SEO_DESCRIPTION = (
+    "WingCheck is a free interactive game that teaches how wings generate lift. "
+    "Explore angle of attack, wing shapes and tubercles, then unlock tools to "
+    "test your own designs."
+)
+st.html(
+    # The style rule hides this element's own container so it adds no spacing.
+    f"""<style>[data-testid="stElementContainer"]:has(#wingcheck-seo){{display:none}}</style>
+<span id="wingcheck-seo"></span>
+<script>
+(() => {{
+  const tags = [
+    ["name", "description", {SEO_DESCRIPTION!r}],
+    ["property", "og:title", {SEO_TITLE!r}],
+    ["property", "og:description", {SEO_DESCRIPTION!r}],
+    ["property", "og:type", "website"],
+    ["name", "twitter:card", "summary"],
+    ["name", "twitter:title", {SEO_TITLE!r}],
+    ["name", "twitter:description", {SEO_DESCRIPTION!r}],
+  ];
+  for (const [attr, key, value] of tags) {{
+    let el = document.head.querySelector(`meta[${{attr}}="${{key}}"]`);
+    if (!el) {{
+      el = document.createElement("meta");
+      el.setAttribute(attr, key);
+      document.head.appendChild(el);
+    }}
+    el.setAttribute("content", value);
+  }}
+}})();
+</script>""",
+    unsafe_allow_javascript=True,
+)
 
 home_page = st.Page("home.py", title="Home", icon="🏠", default=True)
 wing_lab_page = st.Page("wing_lab.py", title="Wing Lab", icon="🐋")

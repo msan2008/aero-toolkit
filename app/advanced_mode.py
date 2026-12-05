@@ -66,7 +66,7 @@ _apply_theme_options()
 # Page configuration
 # -----------------------------------------------------------------------------
 st.set_page_config(
-    page_title="WingCheck",
+    page_title="WingCheck | Interactive Wing Design and Aerodynamics Lab",
     page_icon="🛩️",
     layout="wide",
 )

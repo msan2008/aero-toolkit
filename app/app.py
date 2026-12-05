@@ -32,7 +32,8 @@ if str(APP_DIR) not in sys.path:  # lets wing_lab.py import wing_lab_core
 st.set_page_config(page_title="WingCheck | Interactive Wing Design and Aerodynamics Lab", page_icon="🛩️", layout="wide")
 
 # SEO tags. Streamlit has no API for <meta> tags and Streamlit Cloud serves a
-# fixed index.html, so a tiny script adds them to <head> at page load.
+# fixed index.html, so a tiny script adds them to <head> at page load: in the
+# app's own page and, on Streamlit Cloud, in the outer page that wraps it.
 SEO_TITLE = "WingCheck | Interactive Wing Design and Aerodynamics Lab"
 SEO_DESCRIPTION = (
     "WingCheck is a free interactive game that teaches how wings generate lift. "
@@ -54,14 +55,24 @@ st.html(
     ["name", "twitter:title", {SEO_TITLE!r}],
     ["name", "twitter:description", {SEO_DESCRIPTION!r}],
   ];
-  for (const [attr, key, value] of tags) {{
-    let el = document.head.querySelector(`meta[${{attr}}="${{key}}"]`);
-    if (!el) {{
-      el = document.createElement("meta");
-      el.setAttribute(attr, key);
-      document.head.appendChild(el);
+  // On Streamlit Community Cloud the app runs in a same-origin iframe, and the
+  // outer page is the one search engines index, so write the tags there too.
+  const docs = [document];
+  try {{
+    if (window.top !== window && window.top.document.head) docs.push(window.top.document);
+  }} catch (e) {{
+    // Outer page is on another origin: only this page can be updated.
+  }}
+  for (const doc of docs) {{
+    for (const [attr, key, value] of tags) {{
+      let el = doc.head.querySelector(`meta[${{attr}}="${{key}}"]`);
+      if (!el) {{
+        el = doc.createElement("meta");
+        el.setAttribute(attr, key);
+        doc.head.appendChild(el);
+      }}
+      el.setAttribute("content", value);
     }}
-    el.setAttribute("content", value);
   }}
 }})();
 </script>""",

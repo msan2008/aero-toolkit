@@ -61,5 +61,10 @@ Future work will include expanding the dataset, physically validating the model 
 This model was created by Madhav S Anoop in 2026.
 Contact the author at madhav.anoop2027@gmail.com
 
+- Website: https://msan2008.github.io/myportfolio/#home
+- LinkedIn: https://www.linkedin.com/in/madhav-s-anoop/
+- GitHub: https://github.com/msan2008
+- Live app: https://wingcheck.streamlit.app
+
 Thank you!
 

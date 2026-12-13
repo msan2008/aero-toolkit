@@ -141,6 +141,18 @@
   #np.show { opacity:1; }
   #mute { padding:3px 10px; font-size:16px; line-height:1.2; }
   #hud .env { font-size:12px; color:#e3eef6; margin-bottom:3px; }
+  #infoBtn { padding:3px 10px; font-size:12px; line-height:1.2; }
+  #infoBtn[aria-pressed="true"] { background:var(--gold); color:#1b1b1b; border-color:var(--gold); font-weight:700; }
+  #info { margin:0 12px 8px; padding:8px 10px; border:1px solid rgba(255,255,255,.15); border-radius:10px;
+          background:rgba(255,255,255,.08); font-size:12.5px; line-height:1.4; }
+  #info table { width:100%; border-collapse:collapse; }
+  #info th, #info td { text-align:left; vertical-align:top; padding:4px 6px; border-bottom:1px solid rgba(255,255,255,.08); }
+  #info th { color:var(--gold); white-space:nowrap; font-weight:700; }
+  #info .muted { margin-top:6px; }
+  @media (max-width:640px) {
+    #info th, #info td { display:block; padding:2px 4px; border:0; } #info th { white-space:normal; padding-top:6px; }
+    #info tr { display:block; border-bottom:1px solid rgba(255,255,255,.08); padding-bottom:4px; }
+  }
 </style>
 </head>
 <body>
@@ -154,8 +166,16 @@
   <div id="coach" class="hidden"></div>
   <div id="controls">
   <div id="panel"></div>
+  <div id="info" class="hidden" aria-label="What each variable changes"><table>
+    <tr><th>Wing shape</th><td>Symmetric wings are the same on top and bottom; cambered wings are curved, which changes the pressure along the surface and so where the airflow separates.</td></tr>
+    <tr><th>Launch angle (angle of attack)</th><td>The tilt of the wing into the oncoming air; a steeper angle makes the air turn more sharply over the top, so it usually separates earlier.</td></tr>
+    <tr><th>Launch speed</th><td>How fast the air moves past the wing; this changes the thin slow layer of air next to the surface, which can move the separation point.</td></tr>
+    <tr><th>🐋 Whale wing (tubercles)</th><td>Bumps on the front edge, like a humpback whale flipper, make small swirls that mix faster air into the surface layer and can delay separation.</td></tr>
+    <tr><th>Bump height</th><td>Taller bumps stir the flow more strongly; height and spacing come as fixed pairs that were tested in CFD.</td></tr>
+    <tr><th>x/c</th><td>Where the airflow separates along the wing chord, from 0 (front edge) to 1 (back edge); later (higher) is better.</td></tr>
+  </table><div class="muted">The model predicts only the separation location x/c, not lift or drag. Distance and points are game scoring.</div></div>
   <div id="footer"><span id="envnote">🌦️ Weather and time are scenery only.</span>
-    <span class="grow"></span><span id="np"></span><button id="mute" aria-label="Mute music">🔊</button></div>
+    <span class="grow"></span><span id="np"></span><button id="infoBtn" aria-pressed="false" aria-controls="info">ℹ️ Info</button><button id="mute" aria-label="Mute music">🔊</button></div>
   </div>
 </div>
 
@@ -417,6 +437,10 @@ Music.onMuteChange = showMute;
 showMute(Music.muted);
 muteEl.addEventListener("pointerdown", (e) => e.stopPropagation());
 muteEl.onclick = () => Music.toggle();
+// Info toggle: side table of the game's variables (default off)
+const infoBtn = document.getElementById("infoBtn"), infoEl = document.getElementById("info");
+infoBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+infoBtn.onclick = () => { const on = infoEl.classList.toggle("hidden") === false; infoBtn.setAttribute("aria-pressed", on); fitHeight(); };
 document.addEventListener("pointerdown", () => { if (!Music.muted) Music.begin(); });
 Scene.onLightning = () => Music.thunder();
 Music.mood = () => Scene.mood();

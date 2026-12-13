@@ -521,44 +521,32 @@
     });
   }
 
-  // humpback whales: surface, blow a spout, show the back, then the tail fluke as they dive
-  let whale = null, nextWhale = performance.now() + 9000;
-  function drawWhales(g, t, now) {
-    if (!whale && now > nextWhale) {
-      whale = { t0: now, x: sx(180 + Math.random() * 600), y: HZ + (SH - HZ) * (.32 + Math.random() * .25), dir: Math.random() < .5 ? -1 : 1 };
+  // sharks: a dorsal fin and tail tip break the surface, cruise along with a small wake, then sink back under
+  let shark = null, nextShark = performance.now() + 9000;
+  function drawSharks(g, t, now) {
+    if (!shark && now > nextShark) {
+      shark = { t0: now, x: sx(180 + Math.random() * 600), y: HZ + (SH - HZ) * (.32 + Math.random() * .25), dir: Math.random() < .5 ? -1 : 1 };
     }
-    if (!whale) return;
-    const e = (now - whale.t0) / 1000, k = (whale.y - HZ) / (SH - HZ), s = Math.max(.6, S) * (.8 + k * .8);
-    const x = whale.x + whale.dir * e * 6 * s, y = whale.y;
-    if (e > 10) { whale = null; nextWhale = now + 16000 + Math.random() * 16000; return; }
-    const body = "#2b4a63", belly = "#5d7d96";
+    if (!shark) return;
+    const e = (now - shark.t0) / 1000, k = (shark.y - HZ) / (SH - HZ), s = Math.max(.6, S) * (.8 + k * .8), d = shark.dir;
+    if (e > 10) { shark = null; nextShark = now + 16000 + Math.random() * 16000; return; }
+    const up = Math.min(1, e, 10 - e), x = shark.x + d * e * 12 * s + Math.sin(e * 1.3) * 3 * s, y = shark.y + Math.sin(t * 2) * .8;
+    const h = 22 * s * up, tx = x - d * (36 + Math.sin(e * 5) * 2) * s, th = 8 * s * up;
     g.save(); g.beginPath(); g.rect(0, 0, W, y); g.clip();                     // only the part above water shows
-    if (e < 6) {                                                               // back and dorsal hump
-      const rise = Math.sin(Math.min(1, e / 6) * Math.PI) * 14 * s;
-      const bg = g.createLinearGradient(0, y - rise, 0, y); bg.addColorStop(0, belly); bg.addColorStop(1, body);
-      g.fillStyle = bg; g.beginPath(); g.ellipse(x, y + 16 * s - rise, 62 * s, 18 * s, 0, 0, 7); g.fill();
-      g.fillStyle = body; g.beginPath(); g.moveTo(x + whale.dir * 18 * s, y - rise + 1);
-      g.lineTo(x + whale.dir * 28 * s, y - rise - 6 * s); g.lineTo(x + whale.dir * 34 * s, y - rise + 2); g.fill();
-    }
-    if (e > 5.5 && e < 9.5) {                                                  // tail fluke rises, then slips under
-      const u = (e - 5.5) / 4, lift = Math.sin(u * Math.PI) * 34 * s, tx = x - whale.dir * 40 * s;
-      g.fillStyle = body;
-      g.beginPath(); g.moveTo(tx - 5 * s, y + 4); g.quadraticCurveTo(tx - 3 * s, y - lift * .6, tx - 24 * s, y - lift);
-      g.quadraticCurveTo(tx, y - lift + 7 * s, tx + 24 * s, y - lift); g.quadraticCurveTo(tx + 3 * s, y - lift * .6, tx + 5 * s, y + 4); g.fill();
-    }
+    const fg = g.createLinearGradient(x + d * 8 * s, 0, x - d * 6 * s, 0); fg.addColorStop(0, "#8597a4"); fg.addColorStop(.35, "#5b6b78"); fg.addColorStop(1, "#46545f");
+    g.fillStyle = fg; g.beginPath(); g.moveTo(x + d * 9 * s, y + 2);                       // dorsal fin: curved leading edge,
+    g.quadraticCurveTo(x + d * 4 * s, y - h * .75, x - d * 5 * s, y - h);                   // swept-back tip,
+    g.quadraticCurveTo(x - d * 2 * s, y - h * .45, x - d * 4 * s, y + 2); g.fill();         // concave trailing edge
+    g.strokeStyle = "rgba(200,214,224,.8)"; g.lineWidth = 1.2 * s; g.beginPath(); g.moveTo(x + d * 9 * s, y + 1);
+    g.quadraticCurveTo(x + d * 4 * s, y - h * .75, x - d * 5 * s, y - h); g.stroke();
+    g.fillStyle = "#4e5d69"; g.beginPath(); g.moveTo(tx + d * 3 * s, y + 2);               // tail-fin tip, swaying
+    g.quadraticCurveTo(tx + d * 1 * s, y - th * .7, tx - d * 3 * s, y - th); g.quadraticCurveTo(tx - d * 1 * s, y - th * .4, tx - d * 1.5 * s, y + 2); g.fill();
     g.restore();
-    if (e > .8 && e < 3.2) {                                                   // spout
-      const u = (e - .8) / 2.4;
-      for (let i = 0; i < 26; i++) {
-        const a = -Math.PI / 2 + (i / 25 - .5) * .7, v = (40 + (i * 13 % 17)) * s;
-        const px = x + whale.dir * 20 * s + Math.cos(a) * v * u, py = y - 8 * s + Math.sin(a) * v * u * 1.2 + 30 * s * u * u;
-        g.fillStyle = `rgba(240,250,255,${.75 * (1 - u)})`; g.beginPath(); g.arc(px, py, (1.5 + u * 2.5) * s, 0, 7); g.fill();
-      }
-    }
-    if (e < 9.8) {                                                             // foam ring at the waterline
-      g.strokeStyle = `rgba(255,255,255,${.65 * Math.min(1, e) * Math.min(1, (9.8 - e))})`; g.lineWidth = 1.6;
-      g.beginPath(); g.ellipse(x, y + 1, 60 * s, 4 * s, 0, 0, 7); g.stroke();
-    }
+    const a = .55 * up; g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 1.4 * s; g.lineCap = "round";   // V wake and foam
+    g.beginPath(); g.moveTo(x - d * 26 * s, y - 3 * s); g.quadraticCurveTo(x - d * 4 * s, y - 1, x + d * 10 * s, y + 1);
+    g.quadraticCurveTo(x - d * 4 * s, y + 3, x - d * 26 * s, y + 5 * s); g.stroke();
+    g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x + d * 2 * s, y + 1, 10 * s, 2 * s, 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(tx, y + 1, 4 * s, 1.2 * s, 0, 0, 7); g.fill();
   }
 
   function drawFireFlames(g, t) {
@@ -702,7 +690,7 @@
     wx.drawImage(L.island, 0, 0, W, H);
     geo.palms.forEach(([x, h, lean]) => drawPalm(wx, x, h, lean, t));
     drawBuoys(wx, t);
-    drawWhales(wx, t, now);
+    drawSharks(wx, t, now);
     drawBirds(wx, t);
     const extraLights = actors ? actors(wx) : null;
     applyTint(wx);

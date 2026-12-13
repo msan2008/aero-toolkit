@@ -266,6 +266,14 @@
       // dock
       g.fillStyle = "#7a5a3a"; g.fillRect(geo.dock - 4 * S, HZ - 5 * S, beachX - geo.dock + 8 * S, 4 * S);
       for (let x = geo.dock; x < beachX; x += 14 * S) g.fillRect(x, HZ - 5 * S, 2.5 * S, 12 * S);
+      // goal flag at exactly MAINLAND_M (pennant points back toward the island, clear of the lighthouse)
+      const gx = sx(MAINLAND_M), gTop = beachY - 60 * S;
+      g.strokeStyle = "#3a2a1a"; g.lineWidth = 2 * S + .5;
+      g.beginPath(); g.moveTo(gx, beachY + 2); g.lineTo(gx, gTop); g.stroke();
+      g.fillStyle = "#ffd166"; g.beginPath(); g.moveTo(gx, gTop); g.lineTo(gx - 20 * S, gTop + 6 * S); g.lineTo(gx, gTop + 12 * S); g.fill();
+      g.font = `bold ${Math.max(8, 10 * S)}px system-ui`; g.textAlign = "right";
+      g.lineWidth = 3; g.strokeStyle = "rgba(10,25,40,.8)"; g.strokeText("1,000 m", gx - 1, gTop - 4 * S);
+      g.fillStyle = "#fff"; g.fillText("1,000 m", gx - 1, gTop - 4 * S);
       // finish sign
       g.fillStyle = "rgba(10,25,40,.72)"; g.beginPath(); g.roundRect(beachX + 8 * S, beachY - 40 * S, 74 * S, 16 * S, 4); g.fill();
       g.fillStyle = "#ffd166"; g.font = `bold ${Math.max(8, 10 * S)}px system-ui`; g.textAlign = "center";

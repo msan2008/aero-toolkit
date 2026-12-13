@@ -328,6 +328,24 @@ function drawWhale(g, t) {
 }
 
 let lastT = performance.now(), envTick = 0, introWeather = null;
+// Angle preview: moving the launch-angle slider zooms in on Link and the ramp with the
+// glider tilted to that angle; eases back out after 1.5 s of no slider movement.
+let angPreviewUntil = 0, angZoom = 1;
+function drawAnglePreview(g) {
+  const S = Math.max(.6, Scene.S), x = Scene.sx(0), y = Scene.sy(LAUNCH_H) - 14 * S, a = -cfg.angle * Math.PI / 180;
+  g.save(); g.setLineDash([5, 4]); g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(x - 30 * S, y); g.lineTo(x + 50 * S, y); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.arc(x, y, 38 * S, a, 0); g.stroke();
+  g.fillStyle = "#fff"; g.font = `bold ${Math.round(11 * S + 4)}px system-ui`; g.textAlign = "left";
+  g.fillText(cfg.angle + "°", x + 42 * S, y - 4 * S); g.restore();
+  Scene.drawGlider(g, x, y, a, COLOURS[0], DARK[0]);
+}
+function applyAngleZoom(z) {                    // magnify the scene around the launch ramp
+  const c = Scene.ctx, W = Scene.W, SH = Scene.SH, geo = Scene.geo, dpr = c.canvas.width / W;
+  const fx = (geo.linkX + Scene.sx(0)) / 2, fy = Scene.sy(LAUNCH_H) - 20 * Math.max(.6, Scene.S);
+  const w = W / z, h = SH / z, x0 = Math.max(0, Math.min(W - w, fx - w / 2)), y0 = Math.max(0, Math.min(SH - h, fy - h / 2));
+  c.drawImage(c.canvas, x0 * dpr, y0 * dpr, w * dpr, h * dpr, 0, 0, W, SH);
+}
 function frame(now) {
   const t = now / 1000, dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
   if (phase === "intro") {
@@ -335,6 +353,9 @@ function frame(now) {
     if (want !== introWeather) { introWeather = want; if (want === "storm") Scene.force("storm"); else Scene.release("sunny"); }
   } else if (introWeather === "storm") { introWeather = "clear"; Scene.release("sunny"); }
   Scene.update(dt, now);
+  const angOn = phase === "build" && now < angPreviewUntil;
+  angZoom = reduceMotion ? 1 : angZoom + ((angOn ? 2.2 : 1) - angZoom) * Math.min(1, dt * 6);
+  if (angZoom < 1.005) angZoom = 1;
   if (now - envTick > 500) { envTick = now; const el = document.getElementById("env"); if (el) el.textContent = Scene.clockLabel(); }
 
   let banner = null, bubble = null;
@@ -383,9 +404,11 @@ function frame(now) {
       bubble = window.__lastRound.new_record ? "Aww... so close! New record, though." : "Aww... it crashed.";
       Scene.drawLink(g, geo.linkX, linkY, t, "sad");
     } else Scene.drawLink(g, geo.linkX, linkY, t, "wave");
+    if (phase === "build" && (angOn || angZoom > 1)) drawAnglePreview(g);
     if (phase === "results" && window.__lastRound) drawFlights(g, window.__lastRound, 99);
     return null;
   });
+  if (angZoom > 1) applyAngleZoom(angZoom);
 
   if (bubble) {
     const s = Math.max(.55, Scene.S) * 1.05, geo = Scene.geo;
@@ -600,7 +623,7 @@ function renderPanel() {
     ${S.error ? `<div class="err">⚠️ ${esc(S.error)}</div>` : ""}`;
 
   const q = (sel) => panel.querySelector(sel);
-  if (q("#ang")) q("#ang").oninput = (e) => { cfg.angle = +e.target.value; q("#angVal").textContent = cfg.angle + "°"; };
+  if (q("#ang")) q("#ang").oninput = (e) => { cfg.angle = +e.target.value; q("#angVal").textContent = cfg.angle + "°"; angPreviewUntil = performance.now() + 1500; };
   if (q("#ang")) q("#ang").onchange = () => renderPanel();
   panel.querySelectorAll("[data-speed]").forEach(b => b.onclick = () => { cfg.speed = +b.dataset.speed; renderPanel(); });
   panel.querySelectorAll("[data-fam]").forEach(s => s.onchange = () => { cfg.families[+s.dataset.fam] = s.value; renderPanel(); fitHeight(); });

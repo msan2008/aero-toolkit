@@ -141,6 +141,18 @@
   #np.show { opacity:1; }
   #mute { padding:3px 10px; font-size:16px; line-height:1.2; }
   #hud .env { font-size:12px; color:#e3eef6; margin-bottom:3px; }
+  #infoBtn { padding:3px 10px; font-size:12px; line-height:1.2; }
+  #infoBtn[aria-pressed="true"] { background:var(--gold); color:#1b1b1b; border-color:var(--gold); font-weight:700; }
+  #info { margin:0 12px 8px; padding:8px 10px; border:1px solid rgba(255,255,255,.15); border-radius:10px;
+          background:rgba(255,255,255,.08); font-size:12.5px; line-height:1.4; }
+  #info table { width:100%; border-collapse:collapse; }
+  #info th, #info td { text-align:left; vertical-align:top; padding:4px 6px; border-bottom:1px solid rgba(255,255,255,.08); }
+  #info th { color:var(--gold); white-space:nowrap; font-weight:700; }
+  #info .muted { margin-top:6px; }
+  @media (max-width:640px) {
+    #info th, #info td { display:block; padding:2px 4px; border:0; } #info th { white-space:normal; padding-top:6px; }
+    #info tr { display:block; border-bottom:1px solid rgba(255,255,255,.08); padding-bottom:4px; }
+  }
 </style>
 </head>
 <body>
@@ -154,8 +166,16 @@
   <div id="coach" class="hidden"></div>
   <div id="controls">
   <div id="panel"></div>
+  <div id="info" class="hidden" aria-label="What each variable changes"><table>
+    <tr><th>Wing shape</th><td>Symmetric wings are the same on top and bottom; cambered wings are curved, which changes the pressure along the surface and so where the airflow separates.</td></tr>
+    <tr><th>Launch angle (angle of attack)</th><td>The tilt of the wing into the oncoming air; a steeper angle makes the air turn more sharply over the top, so it usually separates earlier.</td></tr>
+    <tr><th>Launch speed</th><td>How fast the air moves past the wing; this changes the thin slow layer of air next to the surface, which can move the separation point.</td></tr>
+    <tr><th>🐋 Whale wing (tubercles)</th><td>Bumps on the front edge, like a humpback whale flipper, make small swirls that mix faster air into the surface layer and can delay separation.</td></tr>
+    <tr><th>Bump height</th><td>Taller bumps stir the flow more strongly; height and spacing come as fixed pairs that were tested in CFD.</td></tr>
+    <tr><th>x/c</th><td>Where the airflow separates along the wing chord, from 0 (front edge) to 1 (back edge); later (higher) is better.</td></tr>
+  </table><div class="muted">The model predicts only the separation location x/c, not lift or drag. Distance and points are game scoring.</div></div>
   <div id="footer"><span id="envnote">🌦️ Weather and time are scenery only.</span>
-    <span class="grow"></span><span id="np"></span><button id="mute" aria-label="Mute music">🔊</button></div>
+    <span class="grow"></span><span id="np"></span><button id="infoBtn" aria-pressed="false" aria-controls="info">ℹ️ Info</button><button id="mute" aria-label="Mute music">🔊</button></div>
   </div>
 </div>
 
@@ -196,12 +216,12 @@ const newKeys = new Set();                        // upgrades to highlight until
 const UNLOCK_INFO = {
   wing_types: { fig: () => Figures.shapes(["symmetric", "cambered"]), text: "Pick each wing's shape.", tryit: "Change only the shape: a fair test!" },
   angle: { fig: () => Figures.angle(10), text: "Set the launch angle (angle of attack).", tryit: "Compare a low and a steep angle." },
-  speed: { fig: () => "", text: "Launch at 15 or 30 m/s.", tryit: "Same wings, both speeds: compare x/c." },
+  speed: { fig: () => Figures.catapult(), text: "Set the launch speed: 15 or 30 m/s.", tryit: "Same wings, both launch speeds: compare x/c." },
   biomimetic: { fig: () => Figures.planform([32.7]), text: "Whale-flipper bumps on the front edge. That's biomimicry!", tryit: "Race it against a cambered wing." },
   bump_height: { fig: () => Figures.planform([26.2, 32.7]), text: "Choose from 6 CFD-tested bump sizes.", tryit: "Give each whale wing a different size." },
   wind_scout: { fig: () => "", text: "Preview each wing's x/c before launching.", tryit: "Scout first, then launch your pick." },
 };
-const UNLOCK_ICON = { speed: "💨", wind_scout: "🔭" };
+const UNLOCK_ICON = { speed: "🚀", wind_scout: "🔭" };
 const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const has = (k) => S && S.unlocks.indexOf(k) >= 0;
@@ -328,6 +348,24 @@ function drawWhale(g, t) {
 }
 
 let lastT = performance.now(), envTick = 0, introWeather = null;
+// Angle preview: moving the launch-angle slider zooms in on Link and the ramp with the
+// glider tilted to that angle; eases back out after 1.5 s of no slider movement.
+let angPreviewUntil = 0, angZoom = 1;
+function drawAnglePreview(g) {
+  const S = Math.max(.6, Scene.S), x = Scene.sx(0), y = Scene.sy(LAUNCH_H) - 14 * S, a = -cfg.angle * Math.PI / 180;
+  g.save(); g.setLineDash([5, 4]); g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(x - 30 * S, y); g.lineTo(x + 50 * S, y); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.arc(x, y, 38 * S, a, 0); g.stroke();
+  g.fillStyle = "#fff"; g.font = `bold ${Math.round(11 * S + 4)}px system-ui`; g.textAlign = "left";
+  g.fillText(cfg.angle + "°", x + 42 * S, y - 4 * S); g.restore();
+  Scene.drawGlider(g, x, y, a, COLOURS[0], DARK[0]);
+}
+function applyAngleZoom(z) {                    // magnify the scene around the launch ramp
+  const c = Scene.ctx, W = Scene.W, SH = Scene.SH, geo = Scene.geo, dpr = c.canvas.width / W;
+  const fx = (geo.linkX + Scene.sx(0)) / 2, fy = Scene.sy(LAUNCH_H) - 20 * Math.max(.6, Scene.S);
+  const w = W / z, h = SH / z, x0 = Math.max(0, Math.min(W - w, fx - w / 2)), y0 = Math.max(0, Math.min(SH - h, fy - h / 2));
+  c.drawImage(c.canvas, x0 * dpr, y0 * dpr, w * dpr, h * dpr, 0, 0, W, SH);
+}
 function frame(now) {
   const t = now / 1000, dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
   if (phase === "intro") {
@@ -335,6 +373,9 @@ function frame(now) {
     if (want !== introWeather) { introWeather = want; if (want === "storm") Scene.force("storm"); else Scene.release("sunny"); }
   } else if (introWeather === "storm") { introWeather = "clear"; Scene.release("sunny"); }
   Scene.update(dt, now);
+  const angOn = phase === "build" && now < angPreviewUntil;
+  angZoom = reduceMotion ? 1 : angZoom + ((angOn ? 2.2 : 1) - angZoom) * Math.min(1, dt * 6);
+  if (angZoom < 1.005) angZoom = 1;
   if (now - envTick > 500) { envTick = now; const el = document.getElementById("env"); if (el) el.textContent = Scene.clockLabel(); }
 
   let banner = null, bubble = null;
@@ -383,9 +424,11 @@ function frame(now) {
       bubble = window.__lastRound.new_record ? "Aww... so close! New record, though." : "Aww... it crashed.";
       Scene.drawLink(g, geo.linkX, linkY, t, "sad");
     } else Scene.drawLink(g, geo.linkX, linkY, t, "wave");
+    if (phase === "build" && (angOn || angZoom > 1)) drawAnglePreview(g);
     if (phase === "results" && window.__lastRound) drawFlights(g, window.__lastRound, 99);
     return null;
   });
+  if (angZoom > 1) applyAngleZoom(angZoom);
 
   if (bubble) {
     const s = Math.max(.55, Scene.S) * 1.05, geo = Scene.geo;
@@ -417,6 +460,10 @@ Music.onMuteChange = showMute;
 showMute(Music.muted);
 muteEl.addEventListener("pointerdown", (e) => e.stopPropagation());
 muteEl.onclick = () => Music.toggle();
+// Info toggle: side table of the game's variables (default off)
+const infoBtn = document.getElementById("infoBtn"), infoEl = document.getElementById("info");
+infoBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+infoBtn.onclick = () => { const on = infoEl.classList.toggle("hidden") === false; infoBtn.setAttribute("aria-pressed", on); fitHeight(); };
 document.addEventListener("pointerdown", () => { if (!Music.muted) Music.begin(); });
 Scene.onLightning = () => Music.thunder();
 Music.mood = () => Scene.mood();
@@ -443,8 +490,8 @@ function renderOverlay() {
     const r = S.last_round;
     const rows = r.flights.map((f, i) => `<div class="row"><span class="dot" style="background:${COLOURS[i]}"></span>
       <span class="grow"><b>${esc(f.name)}</b> · ${esc(FAMILY[f.family])}${f.family === "biomimetic" ? " (" + f.amp.toFixed(1) + " mm bumps)" : ""}<br>
-      <span class="muted">${f.angle}° · ${f.speed} m/s · model x/c <b>${f.x.toFixed(2)}</b></span></span>
-      <span class="big">${Math.round(f.distance)} m</span></div>`).join("");
+      <span class="muted">${f.angle}° · launch ${f.speed} m/s · model x/c <b>${f.x.toFixed(2)}</b></span></span>
+      <span class="big">${f.reached ? Math.round(f.distance) : Math.floor(f.distance)} m</span></div>${f.reached ? "" : `<div class="muted" style="margin:-2px 0 6px 18px">${Math.floor(f.distance)} m: ${f.distance >= 900 ? "so close! " : ""}You need 1,000 m to reach the mainland.</div>`}`).join("");
     const pts = r.new_record
       ? `<div class="flag ok">🏆 New record! +${r.points_earned} ⭐</div>`
       : `<div class="flag bad">No new record: 0 points</div>`;
@@ -554,7 +601,7 @@ function renderPanel() {
   const hidden = pendingKeys(), can = (k) => has(k) && !hidden.has(k);
   const earned = S.upgrades.filter((u) => can(u.key));
   const preview = { wing_types: () => Figures.icon("symmetric") + Figures.icon("cambered"), angle: () => Figures.angle(10),
-                    biomimetic: () => Figures.icon("biomimetic"), bump_height: () => Figures.planform([26.2, 32.7]) };
+                    biomimetic: () => Figures.icon("biomimetic"), speed: () => Figures.catapult(), bump_height: () => Figures.planform([26.2, 32.7]) };
   const roadmap = `<div id="roadmap" class="roadmap"><span class="rm-title">🧰 Tools ${earned.length}/${S.upgrades.length}</span>` +
     S.upgrades.map((u) => can(u.key)
       ? `<span class="slot got" tabindex="0">${esc(u.title)}<span class="tipbox"><b>${esc(u.title)}</b><br>${esc(u.text)}<br>
@@ -567,7 +614,7 @@ function renderPanel() {
     ? `<label class="${nw("angle")}">📐 Launch angle <b id="angVal">${cfg.angle}°</b>${tag("angle")}<br><input id="ang" type="range" min="0" max="24" step="1" value="${cfg.angle}" ${busy ? "disabled" : ""}></label>`
     : "";
   const speed = can("speed")
-    ? `<span class="${nw("speed")}">💨 Speed${tag("speed")} ${S.speeds.map(v => `<button class="seg ${cfg.speed === v ? "on" : ""}" data-speed="${v}" ${busy ? "disabled" : ""}>${v} m/s</button>`).join(" ")}</span>`
+    ? `<span class="${nw("speed")}">🚀 Launch speed${tag("speed")} ${S.speeds.map(v => `<button class="seg ${cfg.speed === v ? "on" : ""}" data-speed="${v}" ${busy ? "disabled" : ""}>${v} m/s</button>`).join(" ")}</span>`
     : "";
   const scoutBtn = can("wind_scout") ? `<button id="scout" class="${nw("wind_scout")}" ${busy ? "disabled" : ""}>🔭 Scout x/c${tag("wind_scout")}</button>` : "";
   const scoutOk = S.scout && JSON.stringify(S.scout.config) === JSON.stringify(cfg);
@@ -588,7 +635,7 @@ function renderPanel() {
     const ang = can("angle") ? cfg.angle : st.angle;
     const scout = scoutOk ? `<div class="scout">🔭 Model x/c ${S.scout.x[i].toFixed(2)}</div>` : "";
     return `<div class="wing" style="border-left-color:${COLOURS[i]}"><div class="t">Wing ${"ABC"[i]}</div>
-      ${famCtl}${bump}<div class="muted" style="margin-top:4px">Angle ${ang}°${can("angle") ? "" : " 🔒"} · ${can("speed") ? cfg.speed : S.speeds[0]} m/s${can("speed") ? "" : " 🔒"}</div>${scout}</div>`;
+      ${famCtl}${bump}<div class="muted" style="margin-top:4px">Angle ${ang}°${can("angle") ? "" : " 🔒"} · Launch speed ${can("speed") ? cfg.speed : S.speeds[0]} m/s${can("speed") ? "" : " 🔒"}</div>${scout}</div>`;
   }).join("");
   const label = phase === "waiting" ? "⏳ Launching..." : phase === "flying" ? "✈️ Flying..." : phase === "results" ? continueLabel()
               : phase === "unlock" ? "🎁 See your new tool above" : "🚀 Launch!";
@@ -600,7 +647,7 @@ function renderPanel() {
     ${S.error ? `<div class="err">⚠️ ${esc(S.error)}</div>` : ""}`;
 
   const q = (sel) => panel.querySelector(sel);
-  if (q("#ang")) q("#ang").oninput = (e) => { cfg.angle = +e.target.value; q("#angVal").textContent = cfg.angle + "°"; };
+  if (q("#ang")) q("#ang").oninput = (e) => { cfg.angle = +e.target.value; q("#angVal").textContent = cfg.angle + "°"; angPreviewUntil = performance.now() + 1500; };
   if (q("#ang")) q("#ang").onchange = () => renderPanel();
   panel.querySelectorAll("[data-speed]").forEach(b => b.onclick = () => { cfg.speed = +b.dataset.speed; renderPanel(); });
   panel.querySelectorAll("[data-fam]").forEach(s => s.onchange = () => { cfg.families[+s.dataset.fam] = s.value; renderPanel(); fitHeight(); });

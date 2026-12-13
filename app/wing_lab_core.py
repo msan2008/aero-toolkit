@@ -81,8 +81,8 @@ UPGRADES: List[Dict[str, Any]] = [
      "text": "Pick each wing's shape."},
     {"key": "angle", "points": 66, "title": "📐 Launch Ramp",
      "text": "Set the launch angle."},
-    {"key": "speed", "points": 71, "title": "💨 Turbo Catapult",
-     "text": "Launch at 15 or 30 m/s."},
+    {"key": "speed", "points": 71, "title": "🚀 Launch Speed",
+     "text": "Set the launch speed: 15 or 30 m/s."},
     {"key": "biomimetic", "points": 75, "title": "🐋 Whale Wing",
      "text": "A wing with whale-flipper bumps."},
     {"key": "bump_height", "points": 95, "title": "⛰️ Bump Height",
@@ -291,8 +291,8 @@ CONCEPTS: Dict[str, Dict[str, str]] = {
     "angle": {"title": "Angle of attack", "text": (
         "A steeper tilt makes it harder for air to stay on top, so it separates sooner. "
         "Too steep and the wing stalls.")},
-    "speed": {"title": "Airspeed", "text": (
-        "Speed changes the thin layer of air on the wing in surprising ways. Faster wasn't always "
+    "speed": {"title": "Launch speed", "text": (
+        "Launch speed changes the thin layer of air on the wing in surprising ways. Faster wasn't always "
         "better here, which is why engineers test.")},
     "tubercles": {"title": "Tubercles (whale bumps)", "text": (
         "The bumps make small swirls (vortices) that feed energy to slow air near the surface, "

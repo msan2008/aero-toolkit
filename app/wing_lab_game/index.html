@@ -196,12 +196,12 @@ const newKeys = new Set();                        // upgrades to highlight until
 const UNLOCK_INFO = {
   wing_types: { fig: () => Figures.shapes(["symmetric", "cambered"]), text: "Pick each wing's shape.", tryit: "Change only the shape: a fair test!" },
   angle: { fig: () => Figures.angle(10), text: "Set the launch angle (angle of attack).", tryit: "Compare a low and a steep angle." },
-  speed: { fig: () => "", text: "Launch at 15 or 30 m/s.", tryit: "Same wings, both speeds: compare x/c." },
+  speed: { fig: () => Figures.catapult(), text: "Set the launch speed: 15 or 30 m/s.", tryit: "Same wings, both launch speeds: compare x/c." },
   biomimetic: { fig: () => Figures.planform([32.7]), text: "Whale-flipper bumps on the front edge. That's biomimicry!", tryit: "Race it against a cambered wing." },
   bump_height: { fig: () => Figures.planform([26.2, 32.7]), text: "Choose from 6 CFD-tested bump sizes.", tryit: "Give each whale wing a different size." },
   wind_scout: { fig: () => "", text: "Preview each wing's x/c before launching.", tryit: "Scout first, then launch your pick." },
 };
-const UNLOCK_ICON = { speed: "💨", wind_scout: "🔭" };
+const UNLOCK_ICON = { speed: "🚀", wind_scout: "🔭" };
 const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const has = (k) => S && S.unlocks.indexOf(k) >= 0;
@@ -466,7 +466,7 @@ function renderOverlay() {
     const r = S.last_round;
     const rows = r.flights.map((f, i) => `<div class="row"><span class="dot" style="background:${COLOURS[i]}"></span>
       <span class="grow"><b>${esc(f.name)}</b> · ${esc(FAMILY[f.family])}${f.family === "biomimetic" ? " (" + f.amp.toFixed(1) + " mm bumps)" : ""}<br>
-      <span class="muted">${f.angle}° · ${f.speed} m/s · model x/c <b>${f.x.toFixed(2)}</b></span></span>
+      <span class="muted">${f.angle}° · launch ${f.speed} m/s · model x/c <b>${f.x.toFixed(2)}</b></span></span>
       <span class="big">${Math.round(f.distance)} m</span></div>`).join("");
     const pts = r.new_record
       ? `<div class="flag ok">🏆 New record! +${r.points_earned} ⭐</div>`
@@ -577,7 +577,7 @@ function renderPanel() {
   const hidden = pendingKeys(), can = (k) => has(k) && !hidden.has(k);
   const earned = S.upgrades.filter((u) => can(u.key));
   const preview = { wing_types: () => Figures.icon("symmetric") + Figures.icon("cambered"), angle: () => Figures.angle(10),
-                    biomimetic: () => Figures.icon("biomimetic"), bump_height: () => Figures.planform([26.2, 32.7]) };
+                    biomimetic: () => Figures.icon("biomimetic"), speed: () => Figures.catapult(), bump_height: () => Figures.planform([26.2, 32.7]) };
   const roadmap = `<div id="roadmap" class="roadmap"><span class="rm-title">🧰 Tools ${earned.length}/${S.upgrades.length}</span>` +
     S.upgrades.map((u) => can(u.key)
       ? `<span class="slot got" tabindex="0">${esc(u.title)}<span class="tipbox"><b>${esc(u.title)}</b><br>${esc(u.text)}<br>
@@ -590,7 +590,7 @@ function renderPanel() {
     ? `<label class="${nw("angle")}">📐 Launch angle <b id="angVal">${cfg.angle}°</b>${tag("angle")}<br><input id="ang" type="range" min="0" max="24" step="1" value="${cfg.angle}" ${busy ? "disabled" : ""}></label>`
     : "";
   const speed = can("speed")
-    ? `<span class="${nw("speed")}">💨 Speed${tag("speed")} ${S.speeds.map(v => `<button class="seg ${cfg.speed === v ? "on" : ""}" data-speed="${v}" ${busy ? "disabled" : ""}>${v} m/s</button>`).join(" ")}</span>`
+    ? `<span class="${nw("speed")}">🚀 Launch speed${tag("speed")} ${S.speeds.map(v => `<button class="seg ${cfg.speed === v ? "on" : ""}" data-speed="${v}" ${busy ? "disabled" : ""}>${v} m/s</button>`).join(" ")}</span>`
     : "";
   const scoutBtn = can("wind_scout") ? `<button id="scout" class="${nw("wind_scout")}" ${busy ? "disabled" : ""}>🔭 Scout x/c${tag("wind_scout")}</button>` : "";
   const scoutOk = S.scout && JSON.stringify(S.scout.config) === JSON.stringify(cfg);
@@ -611,7 +611,7 @@ function renderPanel() {
     const ang = can("angle") ? cfg.angle : st.angle;
     const scout = scoutOk ? `<div class="scout">🔭 Model x/c ${S.scout.x[i].toFixed(2)}</div>` : "";
     return `<div class="wing" style="border-left-color:${COLOURS[i]}"><div class="t">Wing ${"ABC"[i]}</div>
-      ${famCtl}${bump}<div class="muted" style="margin-top:4px">Angle ${ang}°${can("angle") ? "" : " 🔒"} · ${can("speed") ? cfg.speed : S.speeds[0]} m/s${can("speed") ? "" : " 🔒"}</div>${scout}</div>`;
+      ${famCtl}${bump}<div class="muted" style="margin-top:4px">Angle ${ang}°${can("angle") ? "" : " 🔒"} · Launch speed ${can("speed") ? cfg.speed : S.speeds[0]} m/s${can("speed") ? "" : " 🔒"}</div>${scout}</div>`;
   }).join("");
   const label = phase === "waiting" ? "⏳ Launching..." : phase === "flying" ? "✈️ Flying..." : phase === "results" ? continueLabel()
               : phase === "unlock" ? "🎁 See your new tool above" : "🚀 Launch!";

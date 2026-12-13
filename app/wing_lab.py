@@ -116,7 +116,7 @@ with st.expander("📖 Field notes: biomimicry and flow separation"):
 with st.expander("🧮 How the game turns x/c into distance and points"):
     st.markdown(
         f"`distance = {game.DISTANCE_SCALE:.0f} m × launch power × x/c` (game rule, not physics)\n\n"
-        "- Launch power comes from angle and speed (max 1).\n"
+        "- Launch power comes from angle and launch speed (max 1).\n"
         f"- Reaching 1,000 m needs **x/c ≥ {game.WIN_X_OVER_C:.2f}**.\n"
         "- Points only for **beating your record** (1 per 10 m)."
     )
@@ -152,7 +152,7 @@ if state["won"] and state["rescue_seen"]:
     st.markdown(
         f"**{winner['name']}** made it in round {len(state['rounds'])}: "
         f"{FAMILY_LABEL[w_in['airfoil_family']].lower()} wing{bump}, {w_in['angle_of_attack']:.0f}°, "
-        f"{w_in['airspeed']} m/s, **x/c = {winner['x_over_c']:.2f}**."
+        f"launch speed {w_in['airspeed']} m/s, **x/c = {winner['x_over_c']:.2f}**."
     )
     st.subheader("Real vs. game")
     st.table(pd.DataFrame({

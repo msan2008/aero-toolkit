@@ -348,23 +348,90 @@ function drawWhale(g, t) {
 }
 
 let lastT = performance.now(), envTick = 0, introWeather = null;
-// Angle preview: moving the launch-angle slider zooms in on Link and the ramp with the
-// glider tilted to that angle; eases back out after 1.5 s of no slider movement.
-let angPreviewUntil = 0, angZoom = 1;
-function drawAnglePreview(g) {
-  const S = Math.max(.6, Scene.S), x = Scene.sx(0), y = Scene.sy(LAUNCH_H) - 14 * S, a = -cfg.angle * Math.PI / 180;
-  g.save(); g.setLineDash([5, 4]); g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.5;
-  g.beginPath(); g.moveTo(x - 30 * S, y); g.lineTo(x + 50 * S, y); g.stroke(); g.setLineDash([]);
-  g.beginPath(); g.arc(x, y, 38 * S, a, 0); g.stroke();
-  g.fillStyle = "#fff"; g.font = `bold ${Math.round(11 * S + 4)}px system-ui`; g.textAlign = "left";
-  g.fillText(cfg.angle + "°", x + 42 * S, y - 4 * S); g.restore();
-  Scene.drawGlider(g, x, y, a, COLOURS[0], DARK[0]);
+// Adjustment preview: changing the launch angle, a wing's type, a bump height or the
+// launch speed zooms the camera in on Link and the ramp and shows a close-up of what
+// changed; eases back out 1.5 s after the last change. `preview` lives outside the
+// panel, so it survives renderPanel() rebuilding the controls.
+const PREVIEW_MS = 1500, ZOOM_IN = 2.2;
+let preview = { kind: null, wing: 0, until: 0 }, pvK = 0;
+function poke(kind, wing) { preview = { kind, wing: wing || 0, until: performance.now() + PREVIEW_MS }; }
+function zoomFocus() {
+  const geo = Scene.geo;
+  return [(geo.linkX + Scene.sx(0)) / 2, Scene.sy(LAUNCH_H) - 20 * Math.max(.6, Scene.S)];
 }
-function applyAngleZoom(z) {                    // magnify the scene around the launch ramp
-  const c = Scene.ctx, W = Scene.W, SH = Scene.SH, geo = Scene.geo, dpr = c.canvas.width / W;
-  const fx = (geo.linkX + Scene.sx(0)) / 2, fy = Scene.sy(LAUNCH_H) - 20 * Math.max(.6, Scene.S);
-  const w = W / z, h = SH / z, x0 = Math.max(0, Math.min(W - w, fx - w / 2)), y0 = Math.max(0, Math.min(SH - h, fy - h / 2));
-  c.drawImage(c.canvas, x0 * dpr, y0 * dpr, w * dpr, h * dpr, 0, 0, W, SH);
+// glider on the ramp (world layer, so it is redrawn sharply through the camera zoom)
+function drawRampPreview(g) {
+  const S = Math.max(.6, Scene.S), x = Scene.sx(0), y = Scene.sy(LAUNCH_H) - 14 * S, a = -cfg.angle * Math.PI / 180;
+  const i = preview.kind === "fam" || preview.kind === "bump" ? preview.wing : 0;
+  if (preview.kind === "speed") {                 // launch arrow: longer = faster
+    const len = cfg.speed * 2.6 * S, ca = Math.cos(a), sa = Math.sin(a), x0 = x + 34 * S * ca, y0 = y + 34 * S * sa;
+    const x1 = x0 + len * ca, y1 = y0 + len * sa, hd = 7 * S;
+    g.save(); g.strokeStyle = "#ffd166"; g.fillStyle = "#ffd166"; g.lineWidth = 3.2 * S; g.lineCap = "round";
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1 - hd * ca, y1 - hd * sa); g.stroke();
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - hd * 1.6 * ca + hd * sa, y1 - hd * 1.6 * sa - hd * ca);
+    g.lineTo(x1 - hd * 1.6 * ca - hd * sa, y1 - hd * 1.6 * sa + hd * ca); g.closePath(); g.fill();
+    g.font = `bold ${Math.round(10 * S + 4)}px system-ui`; g.textAlign = "center";
+    const tx = (x0 + x1) / 2 + 12 * S * sa, ty = (y0 + y1) / 2 - 10 * S * ca;
+    g.lineWidth = 3; g.strokeStyle = "rgba(10,25,40,.8)"; g.strokeText(cfg.speed + " m/s", tx, ty);
+    g.fillStyle = "#fff"; g.fillText(cfg.speed + " m/s", tx, ty); g.restore();
+  }
+  Scene.drawGlider(g, x, y, a, COLOURS[i], DARK[i]);
+  if (preview.kind === "angle") {
+    g.save(); g.setLineDash([5, 4]); g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(x - 30 * S, y); g.lineTo(x + 66 * S, y); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.arc(x, y, 56 * S, a, 0); g.stroke();
+    g.font = `bold ${Math.round(11 * S + 4)}px system-ui`; g.textAlign = "left";
+    g.lineWidth = 3; g.strokeStyle = "rgba(10,25,40,.6)"; g.strokeText(cfg.angle + "°", x + 60 * S, y - 4 * S);
+    g.fillStyle = "#fff"; g.fillText(cfg.angle + "°", x + 60 * S, y - 4 * S); g.restore();
+  }
+}
+// NACA 4-digit section, 12% thick (same shapes as figures.js): 0% or 4% camber
+const yt = (x) => .6 * (.2969 * Math.sqrt(x) - .126 * x - .3516 * x * x + .2843 * x ** 3 - .1036 * x ** 4);
+const yc = (x, fam) => fam === "symmetric" ? 0 : x < .4 ? .04 / .16 * (.8 * x - x * x) : .04 / .36 * (.2 + .8 * x - x * x);
+// close-up card of the wing that just changed (screen space, full resolution)
+function drawWingCloseup(c, alpha) {
+  const i = preview.wing, fam = cfg.families[i], bio = fam === "biomimetic";
+  const W = Scene.W, SH = Scene.SH, k = Math.max(.75, Math.min(1.15, W / 1100));
+  const cw = 384 * k, ch = (bio ? 150 : 128) * k;
+  const [rx, ry] = Scene.toScreen(Scene.sx(0), Scene.sy(LAUNCH_H));
+  const x = Math.max(8, Math.min(W - cw - 8, rx + 70 * k)), y = Math.max(8, Math.min(SH - ch - 8, ry - ch - 40 * k));
+  c.save(); c.globalAlpha = alpha;
+  c.strokeStyle = "rgba(255,255,255,.7)"; c.setLineDash([4, 4]); c.lineWidth = 1.2;     // pointer to the glider
+  c.beginPath(); c.moveTo(x + 14 * k, y + ch); c.lineTo(rx, ry - 14 * Math.max(.6, Scene.S) * Scene.zoom); c.stroke(); c.setLineDash([]);
+  c.fillStyle = "rgba(10,25,40,.82)"; c.strokeStyle = COLOURS[i]; c.lineWidth = 2;
+  c.beginPath(); c.roundRect(x, y, cw, ch, 12 * k); c.fill(); c.stroke();
+  c.textAlign = "left"; c.fillStyle = "#fff"; c.font = `bold ${Math.round(14 * k)}px system-ui`;
+  c.fillText(`Wing ${"ABC"[i]} · ${bio ? "Whale wing" : FAMILY[fam]}`, x + 14 * k, y + 22 * k);
+  c.fillStyle = "#cfe3f2"; c.font = `${Math.round(10.5 * k)}px system-ui`;
+  c.fillText(bio ? "cambered base + front-edge bumps" : fam === "symmetric" ? "same top & bottom" : "arched on top", x + 14 * k, y + 37 * k);
+  const grad = (y0, y1) => { const gr = c.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, "#fff"); gr.addColorStop(.35, COLOURS[i]); gr.addColorStop(1, DARK[i]); return gr; };
+  // side profile (front edge on the left)
+  const px = x + 14 * k, pc = 160 * k, pyc = y + 82 * k, N = 60, xs = Array.from({ length: N + 1 }, (_, j) => (1 - Math.cos(Math.PI * j / N)) / 2);
+  c.beginPath();
+  xs.slice().reverse().forEach((u, j) => { const X = px + u * pc, Y = pyc - (yc(u, fam) + yt(u)) * pc; j ? c.lineTo(X, Y) : c.moveTo(X, Y); });
+  xs.slice(1).forEach((u) => c.lineTo(px + u * pc, pyc - (yc(u, fam) - yt(u)) * pc));
+  c.closePath(); c.fillStyle = grad(pyc - .12 * pc, pyc + .06 * pc); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 1.3; c.stroke();
+  c.strokeStyle = "rgba(255,255,255,.4)"; c.setLineDash([3, 3]); c.lineWidth = 1;
+  c.beginPath(); c.moveTo(px, pyc); c.lineTo(px + pc, pyc); c.stroke(); c.setLineDash([]);
+  c.fillStyle = "#cfe3f2"; c.font = `${Math.round(10 * k)}px system-ui`;
+  c.fillText("Side view", px, y + ch - 12 * k);
+  // top-down planform (air arrives from the top), tubercles on the front edge
+  const qx = x + 196 * k, qw = 160 * k, qt = y + 54 * k, qch = 46 * k, g = bio ? S.bumps[cfg.bumps[i]] : null;
+  const amp = g ? Math.max(1.5, (g.amp - 20) / 12.7 * 9) * k : 0, period = g ? g.wave / 46 * 30 * k : 1;
+  c.beginPath(); c.moveTo(qx, qt + qch);
+  for (let j = 0; j <= 120; j++) { const u = j / 120, X = qx + u * qw; c.lineTo(X, qt + (g ? amp * (1 - Math.cos(2 * Math.PI * (X - qx) / period)) / 2 : 0) + (u === 0 || u === 1 ? 4 * k : 0)); }
+  c.lineTo(qx + qw, qt + qch - 3 * k); c.quadraticCurveTo(qx + qw, qt + qch, qx + qw - 3 * k, qt + qch);
+  c.lineTo(qx + 3 * k, qt + qch); c.quadraticCurveTo(qx, qt + qch, qx, qt + qch - 3 * k); c.closePath();
+  c.fillStyle = grad(qt, qt + qch); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 1.3; c.stroke();
+  c.fillStyle = "#cfe3f2"; c.fillText("Top view · air ↓", qx, y + ch - 12 * k);
+  if (g) {
+    c.fillStyle = "#fff"; c.font = `bold ${Math.round(12 * k)}px system-ui`;
+    const lab = `Bumps ${g.amp.toFixed(1)} mm`; c.fillText(lab, qx, qt + qch + 20 * k);
+    const lw = c.measureText(lab).width;
+    c.fillStyle = "#cfe3f2"; c.font = `${Math.round(10 * k)}px system-ui`;
+    c.fillText(` · ${g.wave.toFixed(1)} mm apart`, qx + lw, qt + qch + 20 * k);
+  }
+  c.restore();
 }
 function frame(now) {
   const t = now / 1000, dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
@@ -373,9 +440,11 @@ function frame(now) {
     if (want !== introWeather) { introWeather = want; if (want === "storm") Scene.force("storm"); else Scene.release("sunny"); }
   } else if (introWeather === "storm") { introWeather = "clear"; Scene.release("sunny"); }
   Scene.update(dt, now);
-  const angOn = phase === "build" && now < angPreviewUntil;
-  angZoom = reduceMotion ? 1 : angZoom + ((angOn ? 2.2 : 1) - angZoom) * Math.min(1, dt * 6);
-  if (angZoom < 1.005) angZoom = 1;
+  const pvOn = phase === "build" && preview.kind && now < preview.until;
+  pvK += ((pvOn ? 1 : 0) - pvK) * Math.min(1, dt * 6);
+  if (pvK < .005) pvK = 0;
+  const [fx, fy] = zoomFocus();
+  Scene.setZoom(reduceMotion ? 1 : 1 + (ZOOM_IN - 1) * pvK, fx, fy);
   if (now - envTick > 500) { envTick = now; const el = document.getElementById("env"); if (el) el.textContent = Scene.clockLabel(); }
 
   let banner = null, bubble = null;
@@ -424,15 +493,16 @@ function frame(now) {
       bubble = window.__lastRound.new_record ? "Aww... so close! New record, though." : "Aww... it crashed.";
       Scene.drawLink(g, geo.linkX, linkY, t, "sad");
     } else Scene.drawLink(g, geo.linkX, linkY, t, "wave");
-    if (phase === "build" && (angOn || angZoom > 1)) drawAnglePreview(g);
+    if (phase === "build" && pvK > 0) drawRampPreview(g);
     if (phase === "results" && window.__lastRound) drawFlights(g, window.__lastRound, 99);
     return null;
   });
-  if (angZoom > 1) applyAngleZoom(angZoom);
+  if (phase === "build" && pvK > .05 && (preview.kind === "fam" || preview.kind === "bump")) drawWingCloseup(Scene.ctx, Math.min(1, pvK * 1.5));
 
   if (bubble) {
     const s = Math.max(.55, Scene.S) * 1.05, geo = Scene.geo;
-    Scene.drawBubble(Scene.ctx, geo.linkX + 8 * s, geo.islandY(geo.linkX) - 76 * s, bubble);
+    const [bx, by] = Scene.toScreen(geo.linkX + 8 * s, geo.islandY(geo.linkX) - 76 * s);
+    Scene.drawBubble(Scene.ctx, bx, by, bubble);
   }
   if (banner) {
     const c = Scene.ctx, W = Scene.W;
@@ -647,12 +717,12 @@ function renderPanel() {
     ${S.error ? `<div class="err">⚠️ ${esc(S.error)}</div>` : ""}`;
 
   const q = (sel) => panel.querySelector(sel);
-  if (q("#ang")) q("#ang").oninput = (e) => { cfg.angle = +e.target.value; q("#angVal").textContent = cfg.angle + "°"; angPreviewUntil = performance.now() + 1500; };
+  if (q("#ang")) q("#ang").oninput = (e) => { cfg.angle = +e.target.value; q("#angVal").textContent = cfg.angle + "°"; poke("angle"); };
   if (q("#ang")) q("#ang").onchange = () => renderPanel();
-  panel.querySelectorAll("[data-speed]").forEach(b => b.onclick = () => { cfg.speed = +b.dataset.speed; renderPanel(); });
-  panel.querySelectorAll("[data-fam]").forEach(s => s.onchange = () => { cfg.families[+s.dataset.fam] = s.value; renderPanel(); fitHeight(); });
+  panel.querySelectorAll("[data-speed]").forEach(b => b.onclick = () => { cfg.speed = +b.dataset.speed; poke("speed"); renderPanel(); });
+  panel.querySelectorAll("[data-fam]").forEach(s => s.onchange = () => { cfg.families[+s.dataset.fam] = s.value; poke("fam", +s.dataset.fam); renderPanel(); fitHeight(); });
   panel.querySelectorAll("[data-bump]").forEach(r => {
-    r.oninput = () => { cfg.bumps[+r.dataset.bump] = +r.value; };
+    r.oninput = () => { cfg.bumps[+r.dataset.bump] = +r.value; poke("bump", +r.dataset.bump); };
     r.onchange = () => renderPanel();
   });
   if (q("#scout")) q("#scout").onclick = () => send("scout", { config: cfg });

@@ -40,6 +40,29 @@
     c.width = Math.ceil(w * DPR); c.height = Math.ceil(h * DPR);
     const g = c.getContext("2d"); g.setTransform(DPR, 0, 0, DPR, 0, 0); draw(g); return c;
   }
+  // High-resolution layer covering only the box (x, y, w, h) of the scene, so it stays
+  // sharp when the camera zooms in. Capped at ~8 million pixels.
+  const ZOOM_MAX = 2.5;
+  function hiLayer(x, y, w, h, draw) {
+    const k = Math.max(DPR, Math.min(DPR * ZOOM_MAX, Math.sqrt(8e6 / Math.max(1, w * h))));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.ceil(w * k)); c.height = Math.max(1, Math.ceil(h * k));
+    const g = c.getContext("2d"); g.setTransform(k, 0, 0, k, -x * k, -y * k); draw(g);
+    return { c, x, y, w, h };
+  }
+  const blit = (g, l) => g.drawImage(l.c, l.x, l.y, l.w, l.h);
+
+  // Camera: zoom z around focus (fx, fy), clamped so the view never leaves the scene.
+  const cam = { z: 1, x0: 0, y0: 0 };
+  function setZoom(z, fx, fy) {
+    cam.z = Math.max(1, z || 1);
+    const w = W / cam.z, h = SH / cam.z;
+    cam.x0 = cam.z > 1 ? clamp(fx - w / 2, 0, W - w) : 0;
+    cam.y0 = cam.z > 1 ? clamp(fy - h / 2, 0, SH - h) : 0;
+  }
+  const camOn = (g) => g.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, -cam.x0 * cam.z * DPR, -cam.y0 * cam.z * DPR);
+  const camOff = (g) => g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const toScreen = (x, y) => [(x - cam.x0) * cam.z, (y - cam.y0) * cam.z];
 
   // ---------------------------------------------------------------- time of day
   const CYCLE_MS = 6 * 60 * 1000;              // one full day = 6 minutes
@@ -133,7 +156,7 @@
   function buildLayers() {
     const R = rng(11);
     // sea texture (tileable horizontally), wave crests get smaller toward the horizon
-    const one = canvasLayer(W, H, (g) => {
+    const one = hiLayer(0, HZ, W, H - HZ, (g) => {
       for (let i = 0; i < 1300; i++) {
         const t = R() ** 1.4, y = lerp(HZ + 3, H, t), len = lerp(4, 44, t) * Math.max(.5, S), x0 = R() * W;
         for (const x of [x0, x0 - W]) {
@@ -184,7 +207,8 @@
     geo.palms = [[cx - rx * .45, 118 * S, .26], [cx - rx * .2, 96 * S, -.2]];
     geo.fire = [cx + rx * .08, geo.islandY(cx + rx * .08)];
     geo.boatIsland = cx + rx + 36 * S;
-    L.island = canvasLayer(W, H, (g) => {
+    const ix0 = Math.max(0, cx - rx * 1.45), iy0 = Math.max(0, sy(LAUNCH_H) - 20 * S);
+    L.island = hiLayer(ix0, iy0, Math.min(W, cx + rx * 1.45) - ix0, Math.min(H, base + ry * 1.3) - iy0, (g) => {
       let gr = g.createRadialGradient(cx, base, rx * .3, cx, base, rx * 1.45);
       gr.addColorStop(0, "rgba(80,240,220,.85)"); gr.addColorStop(1, "rgba(80,240,220,0)");
       g.fillStyle = gr; g.beginPath(); g.ellipse(cx, base + 6 * S, rx * 1.35, ry * .9, 0, 0, 7); g.fill();
@@ -220,7 +244,8 @@
     // ---- mainland (right): distant ridge, hills, beach, town, lighthouse, dock
     const beachX = sx(MAINLAND_M), beachY = sy(LAND_H);   // shoreline starts exactly at the goal flag
     geo.windows = []; geo.lamp = null; geo.dock = sx(DOCK_M);
-    L.mainland = canvasLayer(W, H, (g) => {
+    const mx0 = Math.max(0, sx(840));
+    L.mainland = hiLayer(mx0, 0, W - mx0, HZ + 32, (g) => {
       const ridge = (x0, amp, col, off) => {
         g.fillStyle = col; g.beginPath(); g.moveTo(x0, HZ);
         for (let x = x0; x <= W + 8; x += 6) {
@@ -353,7 +378,7 @@
     g.fillStyle = gr; g.fillRect(0, HZ, W, H - HZ);
     const off = (t * (8 + wx_now.wind * 40)) % W;
     g.globalAlpha = .75 + wx_now.wind * .25;
-    g.drawImage(L.sea, -off, 0, W, H); g.drawImage(L.sea, W - off, 0, W, H);
+    g.drawImage(L.sea.c, -off, HZ, W, H - HZ); g.drawImage(L.sea.c, W - off, HZ, W, H - HZ);
     g.globalAlpha = 1;
     // sun glitter
     const glit = sstep(-0.05, 0.25, env.sunElev) * (1 - wx_now.cloud * .9);
@@ -585,7 +610,15 @@
     if (env.moonElev > 0 && d > .3) drawGlitter(g, env.moon[0], [210, 225, 255], d * (1 - wx_now.cloud * .9) * .8, 90);
   }
 
-  function drawWeatherFx(g, t, now) {
+  function drawFog(g) {
+    if (wx_now.fog > .02) {
+      const fc = mixc([232, 238, 242], [40, 50, 64], env.dark);
+      const fg = g.createLinearGradient(0, HZ - 160, 0, H);
+      fg.addColorStop(0, rgb(fc, 0)); fg.addColorStop(.45, rgb(fc, wx_now.fog * .78)); fg.addColorStop(1, rgb(fc, wx_now.fog * .4));
+      g.fillStyle = fg; g.fillRect(0, 0, W, H);
+    }
+  }
+  function drawWeatherFx(g, t, now) {        // screen-space effects (not zoomed)
     // rain
     const n = wx_now.rain > .08 ? Math.round(wx_now.rain * 340) : 0;
     if (n) {
@@ -602,13 +635,6 @@
         const x = Math.random() * W, y = HZ + Math.random() ** 1.5 * (H - HZ), r = 1.5 + Math.random() * 4;
         g.beginPath(); g.ellipse(x, y, r, r * .35, 0, 0, 7); g.stroke();
       }
-    }
-    // fog
-    if (wx_now.fog > .02) {
-      const fc = mixc([232, 238, 242], [40, 50, 64], env.dark);
-      const fg = g.createLinearGradient(0, HZ - 160, 0, H);
-      fg.addColorStop(0, rgb(fc, 0)); fg.addColorStop(.45, rgb(fc, wx_now.fog * .78)); fg.addColorStop(1, rgb(fc, wx_now.fog * .4));
-      g.fillStyle = fg; g.fillRect(0, 0, W, H);
     }
     // lightning
     if (lightning) {
@@ -681,28 +707,36 @@
 
   // One full frame. `actors(g)` draws the moving game objects into the world layer
   // and may return extra light positions (e.g. the boat's lamp).
+  // Everything tied to the world is drawn through the camera (setZoom) so it is
+  // redrawn crisply when zoomed; rain and lightning stay full-screen.
   function render(t, now, actors) {
-    drawSky(ctx, t);
-    wx.clearRect(0, 0, W, H);
+    camOff(ctx); ctx.clearRect(0, 0, W, H);
+    camOn(ctx); drawSky(ctx, t);
+    camOff(wx); wx.clearRect(0, 0, W, H);
+    camOn(wx);
     drawClouds(wx, t);
     drawSea(wx, t);
-    wx.drawImage(L.mainland, 0, 0, W, H);
-    wx.drawImage(L.island, 0, 0, W, H);
+    blit(wx, L.mainland);
+    blit(wx, L.island);
     geo.palms.forEach(([x, h, lean]) => drawPalm(wx, x, h, lean, t));
     drawBuoys(wx, t);
     drawSharks(wx, t, now);
     drawBirds(wx, t);
     const extraLights = actors ? actors(wx) : null;
     applyTint(wx);
+    camOff(wx); camOff(ctx);
     ctx.drawImage(wc, 0, 0, W, H);
+    camOn(ctx);
     drawLighting(ctx, t);
     drawFireFlames(ctx, t);
     drawLights(ctx, t, extraLights);
+    drawFog(ctx);
+    camOff(ctx);
     drawWeatherFx(ctx, t, now);
   }
 
   window.Scene = {
-    resize, update, render, clockLabel, setWeather, WEATHER, mood, drawBubble,
+    resize, update, render, clockLabel, setZoom, toScreen, get zoom() { return cam.z; }, setWeather, WEATHER, mood, drawBubble,
     force(name) { forced = name; if (name) setWeather(name, true); },
     release(next) { forced = null; setWeather(next || "sunny", false); },
     set onLightning(fn) { onLightning = fn; },

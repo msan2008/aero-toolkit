@@ -141,5 +141,16 @@
     return svg(W, H, body);
   }
 
-  window.Figures = { icon, shapes, planform, angle, flow };
+  // one catapult for the launch-speed upgrade
+  function catapult() {
+    let body = `<rect x="40" y="78" width="120" height="12" rx="3" fill="#8b6b45" stroke="#6e5233"/>`;
+    body += `<circle cx="60" cy="94" r="9" fill="#6e5233"/><circle cx="140" cy="94" r="9" fill="#6e5233"/>`;
+    body += `<line x1="100" y1="78" x2="100" y2="50" stroke="#6e5233" stroke-width="6" stroke-linecap="round"/>`;
+    body += `<line x1="70" y1="74" x2="150" y2="30" stroke="#8b6b45" stroke-width="6" stroke-linecap="round"/>`;
+    body += `<path d="M 142 22 q 12 -4 18 6 q -8 8 -18 2 z" fill="#cfe3f2" stroke="#fff" stroke-width="1.2"/>`;
+    body += `<text x="170" y="40" font-size="12" font-weight="700" fill="#ffd166" ${TXT}>launch speed →</text>`;
+    return svg(280, 108, body);
+  }
+
+  window.Figures = { icon, shapes, planform, angle, flow, catapult };
 })();

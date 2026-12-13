@@ -218,7 +218,7 @@
     });
 
     // ---- mainland (right): distant ridge, hills, beach, town, lighthouse, dock
-    const beachX = sx(MAINLAND_M - 15), beachY = sy(LAND_H);
+    const beachX = sx(MAINLAND_M), beachY = sy(LAND_H);   // shoreline starts exactly at the goal flag
     geo.windows = []; geo.lamp = null; geo.dock = sx(DOCK_M);
     L.mainland = canvasLayer(W, H, (g) => {
       const ridge = (x0, amp, col, off) => {
@@ -238,12 +238,12 @@
         pts.forEach(([x, y], i) => i ? g.quadraticCurveTo((pts[i - 1][0] + x) / 2, Math.min(pts[i - 1][1], y) - 12 * S, x, y) : g.lineTo(x, y));
         g.lineTo(W, HZ + 30); g.fill();
       };
-      hill([[beachX + 30 * S, beachY], [sx(1070), HZ - 70 * S], [sx(1120), HZ - 88 * S], [W, HZ - 96 * S]], "#3fa34d", "#1f6b34");
-      hill([[beachX + 10 * S, beachY + 2], [sx(1050), HZ - 40 * S], [sx(1110), HZ - 52 * S], [W, HZ - 58 * S]], "#7fd45a", "#2f8a3c");
-      g.fillStyle = "#e9d39c"; g.beginPath(); g.moveTo(beachX - 20 * S, HZ + 3); g.quadraticCurveTo(beachX, beachY, beachX + 40 * S, beachY);
-      g.lineTo(W, beachY - 2); g.lineTo(W, HZ + 30); g.lineTo(beachX - 20 * S, HZ + 30); g.fill();
+      hill([[beachX + 50 * S, beachY], [sx(1070), HZ - 70 * S], [sx(1120), HZ - 88 * S], [W, HZ - 96 * S]], "#3fa34d", "#1f6b34");
+      hill([[beachX + 30 * S, beachY + 2], [sx(1050), HZ - 40 * S], [sx(1110), HZ - 52 * S], [W, HZ - 58 * S]], "#7fd45a", "#2f8a3c");
+      g.fillStyle = "#e9d39c"; g.beginPath(); g.moveTo(beachX, HZ + 3); g.quadraticCurveTo(beachX + 20 * S, beachY, beachX + 60 * S, beachY);
+      g.lineTo(W, beachY - 2); g.lineTo(W, HZ + 30); g.lineTo(beachX, HZ + 30); g.fill();
       g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(beachX - 26 * S, HZ + 5); g.quadraticCurveTo(beachX, beachY + 10, beachX + 50 * S, beachY + 9); g.lineTo(W, beachY + 7); g.stroke();
+      g.beginPath(); g.moveTo(beachX, HZ + 5); g.quadraticCurveTo(beachX + 20 * S, beachY + 10, beachX + 70 * S, beachY + 9); g.lineTo(W, beachY + 7); g.stroke();
       // town
       const houses = [[sx(1080), HZ - 46 * S, 24, 20, "#f4efe6", "#b5523b"], [sx(1102), HZ - 50 * S, 18, 24, "#eadfca", "#8e3b2e"],
                       [sx(1125), HZ - 46 * S, 28, 19, "#f7f3ea", "#a64836"], [sx(1155), HZ - 54 * S, 20, 27, "#e3d6bd", "#7d3427"]];
@@ -269,15 +269,15 @@
       // goal flag at exactly MAINLAND_M (pennant points back toward the island, clear of the lighthouse)
       const gx = sx(MAINLAND_M), gTop = beachY - 60 * S;
       g.strokeStyle = "#3a2a1a"; g.lineWidth = 2 * S + .5;
-      g.beginPath(); g.moveTo(gx, beachY + 2); g.lineTo(gx, gTop); g.stroke();
+      g.beginPath(); g.moveTo(gx, HZ + 3); g.lineTo(gx, gTop); g.stroke();   // planted at the waterline
       g.fillStyle = "#ffd166"; g.beginPath(); g.moveTo(gx, gTop); g.lineTo(gx - 20 * S, gTop + 6 * S); g.lineTo(gx, gTop + 12 * S); g.fill();
       g.font = `bold ${Math.max(8, 10 * S)}px system-ui`; g.textAlign = "right";
       g.lineWidth = 3; g.strokeStyle = "rgba(10,25,40,.8)"; g.strokeText("1,000 m", gx - 1, gTop - 4 * S);
       g.fillStyle = "#fff"; g.fillText("1,000 m", gx - 1, gTop - 4 * S);
       // finish sign
-      g.fillStyle = "rgba(10,25,40,.72)"; g.beginPath(); g.roundRect(beachX + 8 * S, beachY - 40 * S, 74 * S, 16 * S, 4); g.fill();
+      g.fillStyle = "rgba(10,25,40,.72)"; g.beginPath(); g.roundRect(beachX + 36 * S, beachY - 40 * S, 74 * S, 16 * S, 4); g.fill();
       g.fillStyle = "#ffd166"; g.font = `bold ${Math.max(8, 10 * S)}px system-ui`; g.textAlign = "center";
-      g.fillText("🏁 MAINLAND", beachX + 45 * S, beachY - 28.5 * S);
+      g.fillText("🏁 MAINLAND", beachX + 73 * S, beachY - 28.5 * S);
     });
   }
 

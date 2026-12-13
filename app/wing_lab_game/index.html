@@ -444,7 +444,7 @@ function renderOverlay() {
     const rows = r.flights.map((f, i) => `<div class="row"><span class="dot" style="background:${COLOURS[i]}"></span>
       <span class="grow"><b>${esc(f.name)}</b> · ${esc(FAMILY[f.family])}${f.family === "biomimetic" ? " (" + f.amp.toFixed(1) + " mm bumps)" : ""}<br>
       <span class="muted">${f.angle}° · ${f.speed} m/s · model x/c <b>${f.x.toFixed(2)}</b></span></span>
-      <span class="big">${Math.round(f.distance)} m</span></div>`).join("");
+      <span class="big">${Math.round(f.distance)} m</span></div>${f.reached ? "" : `<div class="muted" style="margin:-2px 0 6px 18px">${Math.floor(f.distance)} m: ${f.distance >= 900 ? "so close! " : ""}You need 1,000 m to reach the mainland.</div>`}`).join("");
     const pts = r.new_record
       ? `<div class="flag ok">🏆 New record! +${r.points_earned} ⭐</div>`
       : `<div class="flag bad">No new record: 0 points</div>`;
